@@ -118,6 +118,12 @@ function commitText() {
   editing.value = false
   if (draft.value !== props.note.content) store.updateNote(props.note.id, { content: draft.value })
 }
+
+/** 双击便签任意位置都进入编辑；画笔模式下不抢指针 */
+function startEditing() {
+  if (!canEdit.value || drawMode.value) return
+  editing.value = true
+}
 </script>
 
 <template>
@@ -135,7 +141,7 @@ function commitText() {
     :style="style"
     @pointerdown="store.selectNote(note.id)"
   >
-    <div v-if="canEdit" class="note__drag" @pointerdown="onDragStart" @dblclick.stop="editing = true" />
+    <div v-if="canEdit && !editing" class="note__drag" @pointerdown="onDragStart" @dblclick.stop="startEditing" />
     <span v-if="canEdit" class="note__resize" @pointerdown.stop="onResizeStart" aria-label="缩放" />
 
     <div class="note__head">
@@ -155,7 +161,7 @@ function commitText() {
         @blur="commitText"
         @keydown.esc="commitText"
       ></textarea>
-      <div v-else ref="textEl" class="note__text" @dblclick="canEdit && !drawMode && (editing = true)">{{ note.content }}</div>
+      <div v-else ref="textEl" class="note__text" @dblclick="startEditing">{{ note.content }}</div>
     </div>
 
     <div
@@ -202,13 +208,16 @@ function commitText() {
   box-shadow: var(--shadow);
   user-select: none;
 }
-.note__drag { position: absolute; inset: 0; cursor: move; z-index: 1; border-radius: inherit; }
+/* 拖动层盖在便签内容上：从便签任意位置都能拖；文字编辑/画笔模式下让开指针 */
+.note__drag { position: absolute; inset: 0; cursor: move; z-index: 3; border-radius: inherit; }
 .note__body { position: relative; z-index: 2; min-height: 40px; height: calc(100% - 24px); }
 .note__text { position: relative; z-index: 2; min-height: 40px; white-space: pre-wrap; font-family: var(--font-hand); font-size: 16px; word-break: break-word; }
 /* 画笔模式：文字只负责显示，不抢指针 */
 .note__body--draw .note__text { pointer-events: none; }
-.note__body--draw .note__drag { pointer-events: none; }
-.note__body .draw { position: absolute; inset: 0; }
+.note--drawing .note__drag { pointer-events: none; }
+/* 不在画笔模式时，笔迹容器只是背景层，不抢文字编辑的点击 */
+.note__body .draw { position: absolute; inset: 0; pointer-events: none; }
+.note__body--draw .draw { pointer-events: auto; }
 .note__body .draw__svg { position: absolute; inset: 0; z-index: 1; }
 .note__edit { width: 100%; min-height: 120px; background: transparent; border: 0; outline: none; resize: none; font-family: var(--font-hand); font-size: 16px; line-height: 1.5; user-select: text; }
 .note__resize { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; background: var(--accent-blue); border: 2px solid var(--line); cursor: nwse-resize; z-index: 3; }
