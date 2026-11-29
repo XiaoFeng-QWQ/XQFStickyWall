@@ -159,4 +159,8 @@ npm run typecheck -w server        # 服务端类型检查（web/admin 只跑 vi
 
 ## 许可证
 
-暂未选择许可证。要开源给他人使用，请补一个 `LICENSE`（MIT / Apache-2.0 等）。
+本项目采用 **AGPL-3.0-only**（GNU Affero General Public License v3.0），全文见 [LICENSE](LICENSE)。
+
+你可以自由使用、修改、自托管；如果修改后通过网络向他人提供服务，需要按 AGPL 第 13 条向这些用户提供对应源码。公开仓库本身就是最常见的提供方式，线上站点建议保留一个指向仓库的「源码」入口。
+
+需要闭源商用或豁免 AGPL 条款，请联系作者协商商业授权。
