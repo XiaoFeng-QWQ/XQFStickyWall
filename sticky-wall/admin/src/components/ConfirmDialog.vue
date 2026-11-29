@@ -9,8 +9,11 @@ const props = withDefaults(
     confirmText?: string
     cancelText?: string
     danger?: boolean
+    /** 确认操作进行中：按钮禁用 + 转圈，遮罩 / Esc 不再关闭 */
+    busy?: boolean
+    busyText?: string
   }>(),
-  { title: '确认操作', message: '', confirmText: '确定', cancelText: '取消', danger: false },
+  { title: '确认操作', message: '', confirmText: '确定', cancelText: '取消', danger: false, busy: false, busyText: '' },
 )
 
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
@@ -28,11 +31,15 @@ function onKey(e: KeyboardEvent) {
   if (!props.open) return
   if (e.key === 'Escape') {
     e.preventDefault()
-    emit('cancel')
+    if (!props.busy) emit('cancel')
   } else if (e.key === 'Enter' && document.activeElement === confirmRef.value) {
     e.preventDefault()
-    emit('confirm')
+    if (!props.busy) emit('confirm')
   }
+}
+
+function onMaskClick() {
+  if (!props.busy) emit('cancel')
 }
 
 onMounted(() => window.addEventListener('keydown', onKey))
@@ -45,14 +52,23 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <Transition name="pop">
-      <div v-if="open" class="mask" @click.self="emit('cancel')">
+      <div v-if="open" class="mask" @click.self="onMaskClick">
         <div class="dialog card" role="dialog" aria-modal="true" :aria-label="title">
           <h2 class="dialog__title">{{ title }}</h2>
           <p v-if="message" class="dialog__msg">{{ message }}</p>
           <div class="dialog__actions">
-            <button class="btn" type="button" @click="emit('cancel')">{{ cancelText }}</button>
-            <button ref="confirmRef" class="btn" :class="danger ? 'btn--danger' : 'btn--accent'" type="button" @click="emit('confirm')">
-              {{ confirmText }}
+            <button class="btn" type="button" :disabled="busy" @click="emit('cancel')">{{ cancelText }}</button>
+            <button
+              ref="confirmRef"
+              class="btn"
+              :class="[danger ? 'btn--danger' : 'btn--accent', { 'is-busy': busy }]"
+              type="button"
+              :disabled="busy"
+              :aria-busy="busy"
+              @click="emit('confirm')"
+            >
+              <span v-if="busy" class="spinner spinner--sm" aria-hidden="true" />
+              {{ busy ? (busyText || confirmText) : confirmText }}
             </button>
           </div>
         </div>
