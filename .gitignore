@@ -1,0 +1,16 @@
+# 依赖 / 构建产物
+node_modules/
+dist/
+*.log
+
+# 环境变量与密钥：env.production 是线上真实密钥，永远不要提交
+.env
+.env.*
+!.env.example
+deploy/env.production
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

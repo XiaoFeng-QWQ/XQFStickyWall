@@ -1,0 +1,33 @@
+[Unit]
+Description=XQFStickyWall API (Express + Socket.IO)
+Documentation=file:///opt/xqf-sticky-wall/sticky-wall/README.md
+After=network-online.target mysql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=xqf
+Group=xqf
+WorkingDirectory=/opt/xqf-sticky-wall/sticky-wall/server
+# .env 里是生产密钥：chown xqf:xqf、chmod 600
+EnvironmentFile=/opt/xqf-sticky-wall/sticky-wall/server/.env
+Environment=NODE_ENV=production
+# node 路径用 `which node` 的结果；nvm 装的通常在 ~/.nvm/versions/node/v22.x/bin/node
+ExecStart=/usr/bin/node --import tsx src/main.ts
+Restart=always
+RestartSec=3
+
+# 便签落库有 500ms 去抖，SIGTERM 之后 shutdown.ts 会先 io.close() 再 flushAll（最多 8s）
+# 所以这里别用默认的 90s 之外的小值；45s 足够，也避免 systemd 提前 SIGKILL 丢最后半秒的改动
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=45
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/xqf-sticky-wall/sticky-wall/server
+
+[Install]
+WantedBy=multi-user.target

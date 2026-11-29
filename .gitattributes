@@ -1,0 +1,5 @@
+# 统一换行：从 Windows 提交的 .sh 在 Linux 上能直接跑（CRLF 会报 $'\r': command not found）
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf

@@ -1,0 +1,132 @@
+:root {
+  --paper: #f8f6f0;
+  --paper-deep: #efe9dc;
+  --ink: #4a4a4a;
+  --ink-light: #6c6862;
+  --line: #3f3a33;
+  --accent-blue: #9fb6c4;
+  --accent-pink: #d9a6a6;
+  --accent-yellow: #e8cf8f;
+  --accent-green: #a9c0a0;
+  --accent-violet: #b9aec8;
+  --danger: #b96a5f;
+  --shadow: 4px 4px 0 rgba(0, 0, 0, 0.1);
+  --shadow-lg: 6px 6px 0 rgba(0, 0, 0, 0.12);
+  --sketch: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  --sketch-sm: 42px 12px 38px 10px / 10px 34px 12px 40px;
+  --bounce: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --font-hand: 'ZCOOL KuaiLe', 'Comic Sans MS', 'Kaiti SC', 'STKaiti', 'KaiTi', cursive;
+  --font-body: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 9; opacity: 0.16;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>");
+}
+h1, h2, h3 { font-family: var(--font-hand); font-weight: 400; letter-spacing: 0.5px; margin: 0; }
+p { margin: 0; }
+a { color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px dashed var(--accent-blue); outline-offset: 3px; }
+
+.card {
+  position: relative; background: #fffdf7; border: 2.5px solid var(--line);
+  border-radius: var(--sketch); box-shadow: var(--shadow); padding: 22px 24px;
+}
+.btn {
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 16px;
+  background: #fffdf7; border: 2.5px solid var(--line); border-radius: var(--sketch-sm);
+  box-shadow: var(--shadow); cursor: pointer; font-size: 14px;
+  transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.22s var(--bounce), opacity 0.15s ease;
+}
+.btn:hover { background: var(--accent-yellow); }
+.btn:active { transform: translateY(2px) scale(0.985); box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.1); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn svg { width: 17px; height: 17px; flex: none; }
+.btn--accent { background: var(--accent-blue); }
+.btn--danger { color: #fff; background: var(--danger); }
+/* 异步按钮：提交中不要变 hover 色、不要有按下反馈，光标改成 progress */
+.btn.is-busy,
+.btn[aria-busy='true'] { cursor: progress; opacity: 0.72; }
+.btn.is-busy:hover,
+.btn[aria-busy='true']:hover { background: inherit; }
+
+/* 手绘风的转圈：粗描边 + 一段空白，和整体线条气质一致 */
+.spinner {
+  width: 13px; height: 13px; flex: none;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: sketchSpin 0.62s linear infinite;
+}
+.spinner--sm { width: 10px; height: 10px; border-width: 1.6px; }
+@keyframes sketchSpin { to { transform: rotate(360deg); } }
+
+/* —— 通用入场动效：用 backwards，动画结束后不覆盖元素自身的 transform（卡片有手绘旋转、hover 位移） —— */
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.96); }
+  60% { transform: scale(1.015); }
+  to { opacity: 1; }
+}
+@keyframes shakeIn {
+  10%, 90% { transform: translateX(-2px); }
+  30%, 70% { transform: translateX(3px); }
+  50% { transform: translateX(-1px); }
+  to { transform: none; }
+}
+.anim-rise { animation: riseIn 0.34s var(--bounce) backwards; }
+.anim-fade { animation: fadeIn 0.28s ease backwards; }
+.anim-pop { animation: popIn 0.26s var(--bounce) backwards; }
+.anim-shake { animation: shakeIn 0.34s ease backwards; }
+
+/* 列表依次入场：只用 nth-child 控制节奏，模板里不用写 style */
+.stagger > * { animation: riseIn 0.34s var(--bounce) backwards; }
+.stagger > *:nth-child(1) { animation-delay: 0.02s; }
+.stagger > *:nth-child(2) { animation-delay: 0.06s; }
+.stagger > *:nth-child(3) { animation-delay: 0.1s; }
+.stagger > *:nth-child(4) { animation-delay: 0.14s; }
+.stagger > *:nth-child(5) { animation-delay: 0.18s; }
+.stagger > *:nth-child(6) { animation-delay: 0.21s; }
+.stagger > *:nth-child(7) { animation-delay: 0.24s; }
+.stagger > *:nth-child(8) { animation-delay: 0.27s; }
+.stagger > *:nth-child(9) { animation-delay: 0.3s; }
+.stagger > *:nth-child(n + 10) { animation-delay: 0.32s; }
+
+.tag {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 11px;
+  border: 2px dashed var(--line); border-radius: var(--sketch-sm); font-size: 12.5px;
+  line-height: 1.5; color: #35312b; background: transparent; cursor: pointer;
+}
+.tag--active { border-style: solid; background: var(--accent-blue); border-color: var(--line); color: #2f2c28; }
+
+.field {
+  width: 100%; padding: 8px 14px; background: transparent; border: 2px dashed var(--line);
+  border-radius: var(--sketch-sm); outline-offset: 4px;
+}
+.field::placeholder { color: #8f8a80; }
+.rule { border: 0; border-top: 2px dashed #cfc8b8; margin: 14px 0; }
+.muted { color: var(--ink-light); }
+/* 品牌中文副名：紧跟 XQFStickyWall 后面，小一号、淡一点 */
+.brand-cn { margin-left: 0.45em; font-size: 0.48em; color: var(--ink-light); }
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

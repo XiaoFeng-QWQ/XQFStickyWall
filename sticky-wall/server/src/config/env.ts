@@ -1,0 +1,39 @@
+import 'dotenv/config'
+import { z } from 'zod'
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: z.coerce.number().default(3000),
+  /** 监听地址：容器里填 0.0.0.0；裸机部署建议 127.0.0.1，只让本机 nginx 访问 */
+  HOST: z.string().default('0.0.0.0'),
+  DATABASE_URL: z.string().min(1),
+  REDIS_URL: z.string().min(1),
+  JWT_ACCESS_SECRET: z.string().min(16),
+  JWT_REFRESH_SECRET: z.string().min(16),
+  JWT_ACCESS_TTL: z.string().default('15m'),
+  JWT_REFRESH_TTL_DAYS: z.coerce.number().default(30),
+  GITHUB_CLIENT_ID: z.string().optional(),
+  GITHUB_CLIENT_SECRET: z.string().optional(),
+  MICROSOFT_CLIENT_ID: z.string().optional(),
+  MICROSOFT_CLIENT_SECRET: z.string().optional(),
+  APP_URL: z.string().default('http://localhost:5173'),
+  // —— 邮件（SMTP），留空则不发送，只在日志里打 token ——
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().default(465),
+  SMTP_SECURE: z.string().default('true'),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  MAIL_FROM: z.string().default('no-reply@example.com'),
+  MAIL_FROM_NAME: z.string().default('XQFStickyWall'),
+  ADMIN_URL: z.string().default('http://localhost:5174'),
+  CORS_ORIGINS: z.string().default('http://localhost:5173,http://localhost:5174'),
+})
+
+const parsed = schema.safeParse(process.env)
+if (!parsed.success) {
+  console.error('❌ 环境变量校验失败：', parsed.error.flatten().fieldErrors)
+  process.exit(1)
+}
+
+export const env = parsed.data
+export const corsOrigins = env.CORS_ORIGINS.split(',').map((s) => s.trim())

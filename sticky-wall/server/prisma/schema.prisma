@@ -1,0 +1,278 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+}
+
+enum CanvasVisibility {
+  PRIVATE
+  PUBLIC
+}
+
+enum CanvasRole {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+enum NoteStatus {
+  NORMAL
+  DELETED
+}
+
+enum StrokeTool {
+  BRUSH
+  ERASER
+}
+
+enum ReportTarget {
+  NOTE
+  CANVAS
+  USER
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id                 String     @id @default(cuid())
+  email              String     @unique @db.VarChar(255)
+  /** 登录名，可空；登录时「邮箱或用户名」都认 */
+  username           String?    @unique @db.VarChar(32)
+  passwordHash       String?    @db.VarChar(255)
+  name               String     @db.VarChar(64)
+  avatarUrl          String?    @db.VarChar(512)
+  bio                String?    @db.VarChar(512)
+  role               UserRole   @default(USER)
+  status             UserStatus @default(ACTIVE)
+  emailVerifiedAt    DateTime?
+  lastActiveAt       DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  oauthAccounts      OAuthAccount[]
+  ownedCanvases      Canvas[]       @relation("CanvasOwner")
+  memberships        CanvasMember[]
+  notes              StickyNote[]
+  strokes            NoteDrawingPath[]
+  invitationsSent    Invitation[]   @relation("InvitationInviter")
+  invitationsGot     Invitation[]   @relation("InvitationInvitee")
+  invitationsUsed    Invitation[]   @relation("InvitationUsedBy")
+  reports            Report[]       @relation("ReportReporter")
+  reportsHandled     Report[]       @relation("ReportHandler")
+  auditLogs          AuditLog[]
+  refreshTokens      RefreshToken[]
+  verificationTokens VerificationToken[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OAuthAccount {
+  id                String   @id @default(cuid())
+  provider          String   @db.VarChar(32)
+  providerAccountId String   @db.VarChar(128)
+  userId            String
+  accessToken       String?  @db.Text
+  refreshToken      String?  @db.Text
+  expiresAt         DateTime?
+  createdAt         DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Canvas {
+  id          String           @id @default(cuid())
+  name        String           @db.VarChar(128)
+  description String?          @db.Text
+  visibility  CanvasVisibility @default(PRIVATE)
+  /** 公开时非成员（登录用户）的默认角色：VIEWER 只读 / EDITOR 可写；游客恒为只读 */
+  publicRole  CanvasRole       @default(VIEWER)
+  ownerId     String
+  settings    Json?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  deletedAt   DateTime?
+
+  owner       User             @relation("CanvasOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members     CanvasMember[]
+  notes       StickyNote[]
+  invitations Invitation[]
+
+  @@index([ownerId])
+  @@index([visibility, updatedAt])
+}
+
+model CanvasMember {
+  id          String     @id @default(cuid())
+  canvasId    String
+  userId      String
+  role        CanvasRole @default(VIEWER)
+  invitedById String?
+  joinedAt    DateTime   @default(now())
+
+  canvas Canvas @relation(fields: [canvasId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([canvasId, userId])
+  @@index([userId])
+}
+
+model Invitation {
+  id        String      @id @default(cuid())
+  token     String      @unique @db.VarChar(64)
+  canvasId  String
+  role      CanvasRole  @default(VIEWER)
+  inviterId String
+  /** 对方已注册时直接按 id 绑定；没注册就靠 email 认领 */
+  inviteeId String?
+  email     String?     @db.VarChar(255)
+  expiresAt DateTime?
+  usedById  String?
+  usedAt    DateTime?
+  createdAt DateTime    @default(now())
+
+  canvas  Canvas @relation(fields: [canvasId], references: [id], onDelete: Cascade)
+  inviter User   @relation("InvitationInviter", fields: [inviterId], references: [id], onDelete: Cascade)
+  invitee User?  @relation("InvitationInvitee", fields: [inviteeId], references: [id], onDelete: SetNull)
+  usedBy  User?  @relation("InvitationUsedBy", fields: [usedById], references: [id], onDelete: SetNull)
+
+  @@index([canvasId])
+  @@index([email])
+  @@index([inviteeId])
+}
+
+model StickyNote {
+  id        String     @id @default(cuid())
+  canvasId  String
+  authorId  String
+  kind      String     @default("TEXT") @db.VarChar(16)
+  x         Float      @default(0)
+  y         Float      @default(0)
+  width     Float      @default(220)
+  height    Float      @default(200)
+  rotation  Float      @default(0)
+  zIndex    Int        @default(0)
+  color     String     @default("#fff6c8") @db.VarChar(16)
+  content   String?    @db.Text
+  status    NoteStatus @default(NORMAL)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  deletedAt DateTime?
+
+  canvas  Canvas           @relation(fields: [canvasId], references: [id], onDelete: Cascade)
+  author  User             @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  strokes NoteDrawingPath[]
+
+  @@index([canvasId, status, updatedAt])
+  @@index([canvasId, x, y])
+}
+
+model NoteDrawingPath {
+  id        String     @id @default(cuid())
+  noteId    String
+  authorId  String
+  tool      StrokeTool @default(BRUSH)
+  color     String     @db.VarChar(16)
+  width     Float
+  points    Json
+  version   Int        @default(1)
+  createdAt DateTime   @default(now())
+
+  note   StickyNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  author User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([noteId, version])
+  @@index([authorId])
+}
+
+model Report {
+  id          String       @id @default(cuid())
+  targetType  ReportTarget
+  targetId    String       @db.VarChar(64)
+  reporterId  String
+  reason      String       @db.VarChar(255)
+  detail      String?      @db.Text
+  status      ReportStatus @default(PENDING)
+  handledById String?
+  handledAt   DateTime?
+  createdAt   DateTime     @default(now())
+
+  reporter  User  @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  handledBy User? @relation("ReportHandler", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String   @db.VarChar(64)
+  targetType String?  @db.VarChar(32)
+  targetId   String?  @db.VarChar(64)
+  ip         String?  @db.VarChar(64)
+  userAgent  String?  @db.VarChar(255)
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique @db.VarChar(128)
+  userAgent String?   @db.VarChar(255)
+  ip        String?   @db.VarChar(64)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   @db.VarChar(32)
+  tokenHash String   @unique @db.VarChar(128)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model SystemSetting {
+  key         String   @id @db.VarChar(64)
+  value       Json
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}

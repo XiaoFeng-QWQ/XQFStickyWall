@@ -1,0 +1,48 @@
+.wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto; padding: 32px 0; }
+.page-title { font-size: 30px; margin-bottom: 20px; animation: riseIn 0.34s var(--bounce) backwards; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.stat {
+  border-top: 8px solid var(--c, var(--accent-blue));
+  transition: transform 0.22s var(--bounce), box-shadow 0.15s ease;
+}
+.stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.stat__label { font-size: 13px; color: var(--ink-light); }
+.stat__num { font-family: var(--font-hand); font-size: 40px; }
+
+/* 表格：外层负责边框与横向裁切，表格不再撑破页面 */
+.table-wrap {
+  width: 100%;
+  background: #fffdf7;
+  border: 2.5px solid var(--line);
+  border-radius: var(--sketch);
+  box-shadow: var(--shadow);
+  overflow-x: auto;
+}
+.table { width: 100%; border-collapse: collapse; min-width: 600px; }
+.table--fixed { table-layout: fixed; min-width: 680px; }
+.table th, .table td {
+  text-align: left;
+  padding: 9px 12px;
+  border-bottom: 2px dashed #ded7c7;
+  font-size: 13.5px;
+}
+.table th { font-family: var(--font-hand); font-size: 15px; }
+.table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table--fixed th, .table--fixed td { white-space: nowrap; }
+.table tr:last-child td { border-bottom: 0; }
+.table tbody tr { transition: background 0.15s ease; }
+.table tbody tr:hover td { background: #fbf5e6; }
+/* 表格行只淡入、不位移：给 tr 加 transform 在部分浏览器里会打乱表格布局 */
+.table tbody.stagger > tr { animation-name: fadeIn; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; white-space: normal; }
+.cell-time { white-space: normal; }
+.cell-id {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 12px;
+  color: var(--ink-light);
+}
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+
+/* 禁用按钮别跟着 hover 变色（仍保留 title 提示） */
+.btn:disabled:hover { background: #fffdf7; }
+.btn--danger:disabled:hover { background: var(--danger); }

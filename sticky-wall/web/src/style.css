@@ -1,0 +1,109 @@
+.auth {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.auth__card {
+  width: min(400px, 100%);
+  display: grid;
+  gap: 14px;
+  transform: rotate(-0.6deg);
+  /* 入场：从更歪一点、稍低的位置落定，动画结束后回到自身的 rotate */
+  animation: authCardIn 0.42s var(--bounce) backwards;
+}
+@keyframes authCardIn {
+  from { opacity: 0; transform: translateY(14px) rotate(-2deg); }
+  to { opacity: 1; }
+}
+
+.auth__title {
+  font-size: 36px;
+}
+
+.auth__submit {
+  justify-content: center;
+  font-family: var(--font-hand);
+  font-size: 17px;
+}
+
+.auth__err {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.auth__foot {
+  font-size: 13px;
+  text-align: center;
+}
+
+.dash {
+  width: min(1080px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 40px 0;
+}
+
+.dash__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+  animation: riseIn 0.36s var(--bounce) backwards;
+}
+
+.dash__title {
+  font-size: clamp(30px, 5vw, 42px);
+}
+
+.dash__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dash__section {
+  margin: 26px 0 10px;
+  font-size: 20px;
+  animation: fadeIn 0.4s ease backwards;
+}
+
+.canvas-card {
+  display: block;
+  padding: 18px;
+  text-decoration: none;
+  transition: transform 0.22s var(--bounce), box-shadow 0.15s ease;
+}
+
+.canvas-card:hover { box-shadow: var(--shadow-lg); transform: translateY(-3px); }
+/* 卡片轻微歪一点，像随手贴的（nth-child 要挂在 li 上，卡片是 li 的唯一子元素） */
+.dash__grid > li:nth-child(even) .canvas-card { transform: rotate(0.7deg); }
+.dash__grid > li:nth-child(3n) .canvas-card { transform: rotate(-0.5deg); }
+.dash__grid > li:nth-child(even) .canvas-card:hover { transform: translateY(-3px) rotate(0.7deg); }
+.dash__grid > li:nth-child(3n) .canvas-card:hover { transform: translateY(-3px) rotate(-0.5deg); }
+
+.canvas-card__name { font-size: 19px; }
+.canvas-card__desc { font-size: 13px; color: var(--ink-light); margin-top: 4px; }
+.canvas-card__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+.vis-chip {
+  flex: none;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  color: var(--ink-light);
+  background: var(--paper-deep);
+  border: 2px solid var(--line);
+  border-radius: var(--sketch-sm);
+}
+.vis-chip--public { color: var(--ink); background: var(--accent-green); }
+
+.canvas-page {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
