@@ -1,8 +1,8 @@
 /**
  * 运维脚本：把某个账号改成管理员，或直接建一个管理员。
  *
- *   npx tsx scripts/set-admin.ts --username XiaoFengQWQ --email wall@xfcode.top --password 'xxx'
- *   npx tsx scripts/set-admin.ts --from admin@localhost --username XiaoFengQWQ --email wall@xfcode.top --password 'xxx'
+ *   npx tsx scripts/set-admin.ts --username admin --email admin@example.com --password 'xxx'
+ *   npx tsx scripts/set-admin.ts --from admin@localhost --username admin --email admin@example.com --password 'xxx'
  *
  * --from 指定「改造哪个已有账号」（保留它名下的墙和便签）；不传就按 email 新建/更新。
  */

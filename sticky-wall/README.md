@@ -61,12 +61,12 @@ docker compose up -d --build
 
 > 重建了 server/web/admin 容器后要 `docker compose restart nginx`：nginx 会缓存 upstream 的容器 IP，不重启会 502。
 
-### 当前线上（198.44.181.246）
+### 线上部署形态（示例）
 
-- 宿主机 80 端口被宝塔 nginx 占用，compose 的 nginx 映射为 **8088**：<http://198.44.181.246:8088/>（管理端 `/admin/`），`.env` 里的 `APP_URL` / `CORS_ORIGINS` 同步为 `:8088`
+- 宿主机 80 端口被宝塔 nginx 占用，compose 的 nginx 映射为 **8088**：<http://YOUR_SERVER_IP:8088/>（管理端 `/admin/`），`.env` 里的 `APP_URL` / `CORS_ORIGINS` 同步为 `:8088`
 - 目录 `/opt/xqf-sticky-wall`，`docker-compose.yml` 里 `name: xqf-sticky-wall` 固定了项目名，容器和卷都是 `xqf-sticky-wall-mysql-1` / `xqf-sticky-wall_mysql_data` 这种前缀；库是 `xqf_sticky_wall`、用户是 `xqf`
 - 全新部署用 `.env` 里随机生成的密钥，**已存在则不要重新生成**，否则新密码连不上旧数据卷；另外 deploy.sh 自动生成的那份没有 `ADMIN_*` / `SMTP_*`，线上要把 `deploy/env.production` 先放到 `.env`
-- 更新流程：上传源码包 → `/root/deploy.sh` 解包并 `build + up + restart nginx`；只改某端时用 `/root/build.sh admin` 这类按服务重建
+- 域名反代片段见 `deploy/wall.example.com.conf`；更新流程：上传源码包 → `/root/deploy.sh` 解包并 `build + up + restart nginx`；只改某端时用 `/root/build.sh admin` 这类按服务重建
 
 ## 管理员账号
 
@@ -214,7 +214,7 @@ docker compose up -d --build
 
 - `/settings`（大厅右上「设置」进）：改昵称/简介（`PATCH /users/me`）、改密码（`POST /users/me/password`，校验旧密码，改完吊销其它设备的 refresh token、保留当前这台）、看邮箱验证状态并可重发验证邮件（`POST /auth/verification/resend`）、退出登录
 - 昵称改了只影响之后贴的便签，历史便签上的署名是快照，不会跟着变
-- **SMTP（resend）**：`server/src/lib/mail.ts` 用 nodemailer 连 `smtp.resend.com:465`（SSL），发件人 `XQFStickyWall <game@mail.xfcode.top>`。没配 `SMTP_HOST/USER/PASS` 时不会发信，只在日志里打 token（本地联调就是这么用的）
+- **SMTP（resend）**：`server/src/lib/mail.ts` 用 nodemailer 连 `smtp.resend.com:465`（SSL），发件人 `XQFStickyWall <no-reply@example.com>`（换成你在 resend 里验证过的域名）。没配 `SMTP_HOST/USER/PASS` 时不会发信，只在日志里打 token（本地联调就是这么用的）
 - 用到邮件的三处：注册后的**邮箱验证**（`/verify?token=`）、**找回密码**（`/reset?token=`，链接 24 小时有效、一次性）、**收到邀请**（有人填你邮箱发邀请时）
 - 忘记密码在登录页「忘记密码？」：填邮箱点一下，无论账号存不存在都回同样的提示（不泄露账号是否存在）
 - 环境变量见 `.env.example` 的 `SMTP_*` / `MAIL_FROM*`；`MAIL_FROM` 必须是 resend 里验证过的发信域名

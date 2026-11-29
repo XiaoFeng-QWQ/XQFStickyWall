@@ -12,7 +12,7 @@ bundle/
 │   ├── env.production    线上正在用的 .env（含密钥，别提交仓库）
 │   ├── deploy.sh         服务器一键部署脚本（解包 → build → up → 重启 nginx）
 │   ├── build.sh          只重建镜像并重启
-│   └── wall.xfcode.top.conf  宿主机 nginx 站点片段
+│   └── wall.example.com.conf  宿主机 nginx 站点片段
 ├── README.md
 └── MIGRATION.md
 ```
@@ -94,16 +94,16 @@ bash /root/deploy.sh /root/xqf-sticky-wall-deploy.tar.gz
 
 ## 三、域名 / 反向代理
 
-线上是 `https://wall.xfcode.top`：Cloudflare（SSL Flexible）→ 源站 nginx:80 → `127.0.0.1:8088`。
-宿主机 nginx（宝塔）的站点配置片段见 `deploy/wall.xfcode.top.conf`（WebSocket 的 `/socket.io/` 单独放行升级）。
+线上形态是 `https://wall.example.com`：Cloudflare（或任意 CDN，SSL 用 **Full**）→ 源站 nginx:80 → `127.0.0.1:8088`。
+宿主机 nginx（宝塔）的站点配置片段见 `deploy/wall.example.com.conf`（WebSocket 的 `/socket.io/` 单独放行升级）。
 换域名只用改 `.env` 的 `APP_URL / ADMIN_URL / CORS_ORIGINS`，前端 API 和 socket 都走相对路径。
 
 ## 四、账号与密钥
 
-- 管理员：`XiaoFengQWQ`（登录框填用户名或邮箱都行），邮箱 `xiaofengqwq@wall.xfcode.top`，密码见 `deploy/env.production` 的 `ADMIN_PASSWORD`
+- 管理员：用户名见 `.env` 的 `ADMIN_USERNAME`（登录框填用户名或邮箱都行），密码见 `ADMIN_PASSWORD`；`deploy/env.production` 里是线上实际值（该文件**不进仓库**）
 - 没有预置的测试账号：seed 只建上面这个管理员 + 内置公共墙（固定 id `canvas_public_seed`，`SystemSetting.public_canvas_id` 指向它）
 - `env.production` 含 JWT 密钥、数据库密码、SMTP 密码、管理员密码 —— **换环境后建议全部轮换**，尤其是 SMTP key 和 JWT 密钥
-- SMTP 发件人必须是 resend 里验证过的域名（当前 `game@mail.xfcode.top`），发件人显示名是 `XQFStickyWall`
+- SMTP 发件人必须是发信服务商里验证过的域名（示例用 `no-reply@example.com`），发件人显示名是 `XQFStickyWall`
 
 ## 五、几个容易踩的点
 
