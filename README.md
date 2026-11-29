@@ -5,7 +5,7 @@
 米白纸底 + 手绘便签风。一张无限画布上贴便签，便签里能写文字、也能用笔刷随手画；
 同一个链接多端实时同步，谁在线、光标停在哪都看得见。
 
-![XQFStickyWall 画布](docs/screenshot-wall.png)
+![XQFStickyWall 画布](docs/screenshot-wall.jpg)
 
 ## 特性
 
