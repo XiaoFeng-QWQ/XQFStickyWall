@@ -218,3 +218,12 @@ docker compose up -d --build
 - 用到邮件的三处：注册后的**邮箱验证**（`/verify?token=`）、**找回密码**（`/reset?token=`，链接 24 小时有效、一次性）、**收到邀请**（有人填你邮箱发邀请时）
 - 忘记密码在登录页「忘记密码？」：填邮箱点一下，无论账号存不存在都回同样的提示（不泄露账号是否存在）
 - 环境变量见 `.env.example` 的 `SMTP_*` / `MAIL_FROM*`；`MAIL_FROM` 必须是 resend 里验证过的发信域名
+
+## 第三方登录（GitHub / Microsoft）
+
+- 接口：`GET /api/auth/providers`（前端据此显示按钮）、`GET /api/auth/github|microsoft`（302 授权）、`GET /api/auth/{provider}/callback`、`POST /api/auth/oauth/exchange`（一次性 code 换 token）；绑定相关 `GET /api/auth/oauth/bindings`、`POST /api/auth/oauth/bind/start`、`DELETE /api/auth/oauth/bindings/:provider`
+- `server/src/modules/auth/oauth.ts` 里每个 provider 声明端点、scope 和资料映射；GitHub 走 `/user` + `/user/emails`（取 primary + verified），Microsoft 走 Graph `/me`（`mail` → `userPrincipalName`）
+- 授权码 + PKCE(S256)；state 存 Redis `oauth:state:*`（10 分钟、`GETDEL` 一次性）并同时种 HttpOnly Cookie `xqf_oauth_state`，回调两边比对；回调换完 token 后只给前端一个 `oauth:code:*`（60 秒、一次性），JWT 不经过 URL
+- 登录：已绑定 → 直接登录；没绑定但邮箱命中已有账号 → 合并（要求 provider 邮箱已验证，防预占）；都没命中 → 建号（邮箱标记已验证）
+- 绑定：`state` 里带当前用户 id，回调把 `(provider, providerAccountId)` 写进 `OAuthAccount`；同一平台只允许绑一个号；没有密码时不允许解绑最后一个绑定（`LAST_LOGIN_METHOD`）
+- 配置：`GITHUB_CLIENT_ID/SECRET`、`MICROSOFT_CLIENT_ID/SECRET`、`MICROSOFT_TENANT`（默认 `common`），回调地址 `APP_URL/api/auth/{provider}/callback`；申请地址 [GitHub OAuth Apps](https://github.com/settings/developers) / [Microsoft 应用注册](https://go.microsoft.com/fwlink/?linkid=2083908)，详见根 README

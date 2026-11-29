@@ -38,6 +38,29 @@
   text-align: center;
 }
 
+/* 第三方登录：手绘虚线分隔 + 一排等宽按钮 */
+.auth__divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-light);
+  font-size: 12.5px;
+}
+.auth__divider::before,
+.auth__divider::after {
+  content: '';
+  flex: 1;
+  border-top: 2px dashed var(--line);
+}
+
+.oauth-btns { display: grid; gap: 10px; }
+
+.oauth-btn {
+  justify-content: center;
+  font-family: var(--font-hand);
+  font-size: 16px;
+}
+
 .dash {
   width: min(1080px, calc(100% - 40px));
   margin: 0 auto;

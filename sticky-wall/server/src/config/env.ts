@@ -16,6 +16,8 @@ const schema = z.object({
   GITHUB_CLIENT_SECRET: z.string().optional(),
   MICROSOFT_CLIENT_ID: z.string().optional(),
   MICROSOFT_CLIENT_SECRET: z.string().optional(),
+  /** Entra ID 租户：common（个人 + 多租户）/ organizations / consumers / 租户 ID / 域名 */
+  MICROSOFT_TENANT: z.string().regex(/^[A-Za-z0-9.-]+$/).default('common'),
   APP_URL: z.string().default('http://localhost:5173'),
   // —— 邮件（SMTP），留空则不发送，只在日志里打 token ——
   SMTP_HOST: z.string().optional(),

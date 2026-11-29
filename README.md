@@ -87,6 +87,25 @@ npm run dev -w admin      # http://127.0.0.1:5174/admin/  管理台
 管理员账号来自 `server/.env` 的 `ADMIN_USERNAME / ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_NAME`，
 `db seed` 只在账号不存在时创建，之后改密码不会被覆盖。公共墙免登录可看：<http://127.0.0.1:5173/public>。
 
+## 第三方登录（GitHub / Microsoft）
+
+不配也能用，只是登录页不显示对应按钮；两个 provider 各自独立，配一个显示一个。回调地址都拼 `APP_URL`：
+
+1. **GitHub**：到 <https://github.com/settings/developers> 创建 OAuth App（Settings → Developer settings → OAuth Apps → New OAuth App）
+   - Homepage URL：`APP_URL`
+   - Authorization callback URL：`APP_URL/api/auth/github/callback`
+   - Client ID / secret 填到 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`
+2. **Microsoft**：到 <https://go.microsoft.com/fwlink/?linkid=2083908> 注册应用（Entra 管理中心 → 应用注册 → 新注册 → 身份验证 → 添加平台「Web」）
+   - 重定向 URI：`APP_URL/api/auth/microsoft/callback`
+   - Client ID / 客户端密码填到 `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET`
+   - `MICROSOFT_TENANT` 默认 `common`（个人账号 + 多租户）；只给公司内部用可填租户 ID 或域名
+
+重启 server 后登录页/注册页自动出现按钮；已登录用户可在「设置 → 第三方账号」绑定 / 解绑（没有密码的账号不允许解绑最后一个绑定，避免进不来）。
+
+流程：授权码 + PKCE(S256)；`state` 存 Redis（10 分钟、用后即删）并同时种一份 HttpOnly Cookie（回调时两边比对，防 login CSRF）；登录结果不把 JWT 拼在 URL 上，而是发一个 60 秒一次性 code，前端 `POST /api/auth/oauth/exchange` 换取。只接受 provider 验证过的邮箱，同邮箱的已有账号会被直接合并；GitHub 私有邮箱会走 `/user/emails` 取 primary + verified。绑定复用同一套 state/PKCE，只是 state 里多带当前用户 id。
+
+> 本地调试时回调地址是 `APP_URL`（默认 `http://localhost:5173`）+ `/api/auth/...`，`/api` 由 Vite 代理到 3000；在 GitHub / Entra 后台登记的回调地址必须和它逐字符一致。
+
 ## 部署
 
 两套方案，业务代码不用改：
@@ -115,6 +134,7 @@ docker compose up -d --build    # web:80  admin:/admin/  api:/api  ws:/socket.io
 | `REDIS_URL` | `redis://127.0.0.1:6379`（有密码 `redis://:密码@127.0.0.1:6379`） |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | 各 32+ 字符随机串，换了要重新登录 |
 | `APP_URL` / `ADMIN_URL` / `CORS_ORIGINS` | 站点域名，邮件链接和 OAuth 回调都拼它 |
+| `GITHUB_CLIENT_ID/SECRET`、`MICROSOFT_CLIENT_ID/SECRET`、`MICROSOFT_TENANT` | 第三方登录，留空则登录页不显示对应按钮 |
 | `HOST` | 裸机部署设 `127.0.0.1`（只让本机 nginx 访问）；容器里保持 `0.0.0.0` |
 | `ADMIN_*` | 首次 `db seed` 建的管理员 |
 | `SMTP_*` / `MAIL_FROM` | 不配就不发信，验证/重置 token 只打日志 |

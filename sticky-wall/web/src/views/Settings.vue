@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { api } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
+import { oauthErrorText, providerName } from '../lib/oauth'
 import AsyncButton from '../components/AsyncButton.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 
 const name = ref('')
 const bio = ref('')
@@ -25,11 +28,67 @@ const verifyBusy = ref(false)
 const verifyMsg = ref('')
 const verified = computed(() => !!auth.user?.emailVerifiedAt)
 
+const bindings = ref<Record<string, { provider: string; createdAt: string }>>({})
+const hasPassword = ref(true)
+const bindBusy = ref('')
+const bindErr = ref('')
+const bindMsg = ref('')
+const unbindTarget = ref('')
+const unbindBusy = ref(false)
+
 onMounted(async () => {
   if (!auth.user) await auth.fetchMe().catch(() => {})
   name.value = auth.user?.name ?? ''
   bio.value = (auth.user as any)?.bio ?? ''
+  void auth.loadProviders()
+  await loadBindings()
+  if (typeof route.query.oauth_bound === 'string') bindMsg.value = `已绑定 ${providerName(route.query.oauth_bound)}`
+  bindErr.value = oauthErrorText(route.query.oauth_error)
 })
+
+async function loadBindings() {
+  try {
+    const out = await api<{ bindings: { provider: string; createdAt: string }[]; hasPassword: boolean }>('/auth/oauth/bindings')
+    bindings.value = Object.fromEntries(out.bindings.map((b) => [b.provider, b]))
+    hasPassword.value = out.hasPassword
+  } catch { /* 绑定信息拿不到不影响其它设置 */ }
+}
+
+async function startBind(provider: string) {
+  if (bindBusy.value) return
+  bindBusy.value = provider
+  bindErr.value = ''
+  bindMsg.value = ''
+  try {
+    const out = await api<{ url: string }>('/auth/oauth/bind/start', {
+      method: 'POST',
+      body: { provider, redirect: '/settings' },
+    })
+    window.location.href = out.url
+  } catch (e: any) {
+    bindErr.value = e.body?.code ? oauthErrorText(e.body.code) : '发起绑定失败，稍后再试'
+    bindBusy.value = ''
+  }
+}
+
+async function confirmUnbind() {
+  const provider = unbindTarget.value
+  if (!provider || unbindBusy.value) return
+  unbindBusy.value = true
+  bindErr.value = ''
+  bindMsg.value = ''
+  try {
+    await api(`/auth/oauth/bindings/${provider}`, { method: 'DELETE' })
+    unbindTarget.value = ''
+    await loadBindings()
+    bindMsg.value = `已解绑 ${providerName(provider)}`
+  } catch (e: any) {
+    bindErr.value = e.body?.code ? oauthErrorText(e.body.code) : '解绑失败，稍后再试'
+    unbindTarget.value = ''
+  } finally {
+    unbindBusy.value = false
+  }
+}
 
 async function saveProfile() {
   if (profBusy.value) return
@@ -147,9 +206,48 @@ async function logout() {
     </section>
 
     <section class="card block">
+      <h2 class="block__title">第三方账号</h2>
+      <template v-if="auth.providers.length">
+        <p class="hint">绑定后可以用它们一键登录。解绑前先确认还有别的登录方式。</p>
+        <div v-for="p in auth.providers" :key="p.id" class="oauth-row">
+          <span class="oauth-row__name">{{ providerName(p.id) }}</span>
+          <span v-if="bindings[p.id]" class="chip chip--ok">已绑定</span>
+          <button
+            v-if="!bindings[p.id]"
+            class="btn oauth-row__btn"
+            type="button"
+            :class="{ 'is-busy': bindBusy === p.id }"
+            :disabled="!!bindBusy"
+            @click="startBind(p.id)"
+          >
+            <span v-if="bindBusy === p.id" class="spinner spinner--sm" />
+            {{ bindBusy === p.id ? '跳转中…' : '绑定' }}
+          </button>
+          <button v-else class="btn btn--danger oauth-row__btn" type="button" @click="unbindTarget = p.id">解绑</button>
+        </div>
+        <p v-if="!hasPassword" class="hint">当前账号还没有密码：解绑最后一个第三方账号就进不来了，先设个密码更稳。</p>
+      </template>
+      <p v-else class="hint">管理员还没配置第三方登录（GITHUB_CLIENT_ID / MICROSOFT_CLIENT_ID）。</p>
+      <p v-if="bindErr" class="err anim-shake">{{ bindErr }}</p>
+      <p v-if="bindMsg" class="ok anim-pop">{{ bindMsg }}</p>
+    </section>
+
+    <section class="card block">
       <h2 class="block__title">账号</h2>
       <button class="btn btn--danger" @click="logout">退出登录</button>
     </section>
+
+    <ConfirmDialog
+      :open="!!unbindTarget"
+      :title="`解绑 ${providerName(unbindTarget)}`"
+      message="解绑后就不能再用它登录了，确定吗？"
+      confirm-text="解绑"
+      busy-text="解绑中…"
+      :danger="true"
+      :busy="unbindBusy"
+      @confirm="confirmUnbind"
+      @cancel="unbindTarget = ''"
+    />
   </main>
 </template>
 
@@ -175,4 +273,8 @@ textarea.field { resize: vertical; min-height: 58px; font: inherit; padding: 8px
 .chip { padding: 1px 9px; font-size: 12px; border: 2px solid var(--line); border-radius: var(--sketch-sm); background: var(--paper-deep); }
 .chip--ok { background: var(--accent-green); }
 .btn { justify-self: start; }
+.oauth-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 2px dashed var(--line); }
+.oauth-row:last-of-type { border-bottom: none; }
+.oauth-row__name { flex: 1; font-size: 14.5px; }
+.oauth-row__btn { flex: none; padding: 4px 16px; font-size: 13px; }
 </style>
