@@ -69,7 +69,7 @@ watch(() => store.notes, () => { treeDirty = true; schedule() }, { deep: true })
 watch(() => [store.camera.x, store.camera.y, store.camera.scale], schedule)
 watch(size, schedule)
 
-const pointers = new Map<number, { x: number; y: number }>()
+const pointers = new Map<number, { x: number; y: number; onNote: boolean }>()
 let panStart: { sx: number; sy: number; cx: number; cy: number } | null = null
 let pinch: { startDist: number; startScale: number; wx: number; wy: number } | null = null
 
@@ -80,15 +80,20 @@ function localPoint(clientX: number, clientY: number) {
 
 function onPointerDown(e: PointerEvent) {
   const target = e.target as HTMLElement
-  if (target.closest('.note') || target.closest('.canvas-toolbar')) return
+  // 工具栏有自己的按钮，不参与画布手势
+  if (target.closest('.canvas-toolbar')) return
 
-  store.selectNote(null)
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
-  viewport.value?.setPointerCapture?.(e.pointerId)
+  const onNote = !!target.closest('.note')
+  if (!onNote) store.selectNote(null)
+
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, onNote })
 
   if (pointers.size === 2) {
-    // 双指：以两指中点为锚点缩放，同时跟随中点平移
+    // 双指缩放不认手指落在哪：便签上的两指也要能缩放，并且两个 pointer 都捕获到画布，
+    // 手指滑出画布也能继续跟手（便签的拖动会在第二根手指按下时取消）。
+    for (const id of pointers.keys()) viewport.value?.setPointerCapture?.(id)
     const [a, b] = [...pointers.values()]
+    // 双指：以两指中点为锚点缩放，同时跟随中点平移
     const mid = localPoint((a.x + b.x) / 2, (a.y + b.y) / 2)
     pinch = {
       startDist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
@@ -98,12 +103,22 @@ function onPointerDown(e: PointerEvent) {
     }
     panStart = null
   } else if (pointers.size === 1) {
-    panStart = { sx: e.clientX, sy: e.clientY, cx: store.camera.x, cy: store.camera.y }
+    // 单指从便签上开始：交给便签自己拖，画布不平移；从空白处开始才平移
+    if (onNote) {
+      panStart = null
+    } else {
+      viewport.value?.setPointerCapture?.(e.pointerId)
+      panStart = { sx: e.clientX, sy: e.clientY, cx: store.camera.x, cy: store.camera.y }
+    }
   }
 }
 
 function onPointerMove(e: PointerEvent) {
-  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  const tracked = pointers.get(e.pointerId)
+  if (tracked) {
+    tracked.x = e.clientX
+    tracked.y = e.clientY
+  }
 
   if (pinch && pointers.size >= 2) {
     const [a, b] = [...pointers.values()]
@@ -130,10 +145,13 @@ function onPointerMove(e: PointerEvent) {
 function onPointerUp(e: PointerEvent) {
   pointers.delete(e.pointerId)
   if (pointers.size === 1) {
-    // 松开一根手指后退回单指平移，避免画面跳变
+    // 松开一根手指后退回单指平移，避免画面跳变；
+    // 剩下的手指如果还在便签上，就不要再平移画布
     const [pt] = [...pointers.values()]
-    panStart = { sx: pt.x, sy: pt.y, cx: store.camera.x, cy: store.camera.y }
     pinch = null
+    panStart = pt.onNote
+      ? null
+      : { sx: pt.x, sy: pt.y, cx: store.camera.x, cy: store.camera.y }
   } else if (pointers.size === 0) {
     panStart = null
     pinch = null

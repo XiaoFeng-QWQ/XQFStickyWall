@@ -15,13 +15,30 @@ const redoStack = ref<StrokeDTO[]>([])
 const all = computed(() => props.note.strokes ?? [])
 
 const drawing = reactive({ active: false, pts: [] as number[][] })
+let activePointerId: number | null = null
+
+function cleanupPointer() {
+  if (activePointerId === null) return
+  window.removeEventListener('pointerdown', cancelOnOtherPointer, true)
+  activePointerId = null
+}
+
+/** 第二根手指按下：取消这一笔，交给画布双指缩放 */
+function cancelOnOtherPointer(ev: PointerEvent) {
+  if (ev.pointerId === activePointerId) return
+  drawing.active = false
+  drawing.pts = []
+  cleanupPointer()
+}
 
 function coords(e: PointerEvent) {
   const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect()
   return { x: e.clientX - r.left, y: e.clientY - r.top }
 }
 function start(e: PointerEvent) {
-  if (props.readonly || !store.editable) return
+  if (props.readonly || !store.editable || !e.isPrimary) return
+  activePointerId = e.pointerId
+  window.addEventListener('pointerdown', cancelOnOtherPointer, true)
   drawing.active = true
   drawing.pts = []
   const { x, y } = coords(e)
@@ -34,8 +51,9 @@ function move(e: PointerEvent) {
   if (Math.hypot(x - last[0], y - last[1]) > 1.5) drawing.pts.push([x, y])
 }
 function end() {
-  if (!drawing.active) return
+  if (!drawing.active) { cleanupPointer(); return }
   drawing.active = false
+  cleanupPointer()
   if (drawing.pts.length < 2) return
   const stroke: StrokeDTO = {
     id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -72,6 +90,7 @@ const d = (s: { points: number[][] }) => s.points.map((p, i) => `${i ? 'L' : 'M'
       @pointerdown="start"
       @pointermove="move"
       @pointerup="end"
+      @pointercancel="end"
       @pointerleave="end"
       :class="{ 'draw__svg--off': !active }"
     >

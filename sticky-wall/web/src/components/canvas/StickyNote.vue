@@ -45,13 +45,39 @@ watch(
   (v) => { if (!editing.value) draft.value = v },
 )
 
+/**
+ * 跟踪一根手指/鼠标指针。第二根手指按下就取消当前手势，
+ * 交给画布去双指缩放，避免一边缩放一边拖便签导致来回抽搐。
+ */
+function trackPointer(e: PointerEvent, onMove: (ev: PointerEvent) => void) {
+  if (!e.isPrimary) return
+  const pointerId = e.pointerId
+  const move = (ev: PointerEvent) => { if (ev.pointerId === pointerId) onMove(ev) }
+  const finish = (ev: PointerEvent) => { if (ev.pointerId === pointerId) cleanup() }
+  const otherPointer = (ev: PointerEvent) => { if (ev.pointerId !== pointerId) cleanup() }
+  function cleanup() {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', finish)
+    window.removeEventListener('pointercancel', finish)
+    window.removeEventListener('pointerdown', otherPointer, true)
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', finish)
+  window.addEventListener('pointercancel', finish)
+  window.addEventListener('pointerdown', otherPointer, true)
+}
+
 function onDragStart(e: PointerEvent) {
   if (!canEdit.value || editing.value) return
   const start = { sx: e.clientX, sy: e.clientY, x: props.note.x, y: props.note.y }
-  const move = (ev: PointerEvent) => store.moveNote(props.note.id, { x: start.x + ev.clientX - start.sx, y: start.y + ev.clientY - start.sy })
-  const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
-  window.addEventListener('pointermove', move)
-  window.addEventListener('pointerup', up)
+  trackPointer(e, (ev) => {
+    // 屏幕位移要除以画布缩放，否则放大后便签会「跑得比手指快」
+    const scale = store.camera.scale || 1
+    store.moveNote(props.note.id, {
+      x: start.x + (ev.clientX - start.sx) / scale,
+      y: start.y + (ev.clientY - start.sy) / scale,
+    })
+  })
 }
 
 const bodyEl = ref<HTMLElement | null>(null)
@@ -80,16 +106,14 @@ function minSize() {
 function onResizeStart(e: PointerEvent) {
   if (!canEdit.value) return
   const start = { sx: e.clientX, sy: e.clientY, w: props.note.width, h: props.note.height }
-  const move = (ev: PointerEvent) => {
+  trackPointer(e, (ev) => {
+    const scale = store.camera.scale || 1
     const min = minSize()
     store.updateNote(props.note.id, {
-      width: Math.max(min.w, start.w + ev.clientX - start.sx),
-      height: Math.max(min.h, start.h + ev.clientY - start.sy),
+      width: Math.max(min.w, start.w + (ev.clientX - start.sx) / scale),
+      height: Math.max(min.h, start.h + (ev.clientY - start.sy) / scale),
     })
-  }
-  const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
-  window.addEventListener('pointermove', move)
-  window.addEventListener('pointerup', up)
+  })
 }
 
 function onRotateStart(e: PointerEvent) {
@@ -102,16 +126,10 @@ function onRotateStart(e: PointerEvent) {
   }
   const startAngle = Math.atan2(e.clientY - center.y, e.clientX - center.x)
   const startRotation = props.note.rotation
-  const move = (ev: PointerEvent) => {
+  trackPointer(e, (ev) => {
     const angle = Math.atan2(ev.clientY - center.y, ev.clientX - center.x)
     store.moveNote(props.note.id, { rotation: startRotation + ((angle - startAngle) * 180) / Math.PI })
-  }
-  const up = () => {
-    window.removeEventListener('pointermove', move)
-    window.removeEventListener('pointerup', up)
-  }
-  window.addEventListener('pointermove', move)
-  window.addEventListener('pointerup', up)
+  })
 }
 
 function commitText() {
