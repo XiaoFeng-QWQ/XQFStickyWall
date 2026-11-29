@@ -2,6 +2,8 @@
 
 > 多人实时协作的无限画布留言墙：贴便签、随手画、一起看。
 
+**在线体验：<https://wall.xfcode.top>** —— 免登录可看公共墙，登录就能贴；宣传片见 [docs/promo](docs/promo)。
+
 米白纸底 + 手绘便签风。一张无限画布上贴便签，便签里能写文字、也能用笔刷随手画；
 同一个链接多端实时同步，谁在线、光标停在哪都看得见。
 
@@ -137,7 +139,7 @@ docker compose up -d --build    # web:80  admin:/admin/  api:/api  ws:/socket.io
 | `GITHUB_CLIENT_ID/SECRET`、`MICROSOFT_CLIENT_ID/SECRET`、`MICROSOFT_TENANT` | 第三方登录，留空则登录页不显示对应按钮 |
 | `HOST` | 裸机部署设 `127.0.0.1`（只让本机 nginx 访问）；容器里保持 `0.0.0.0` |
 | `ADMIN_*` | 首次 `db seed` 建的管理员 |
-| `SMTP_*` / `MAIL_FROM` | 不配就不发信，验证/重置 token 只打日志 |
+| `SMTP_*` / `MAIL_FROM` | 不配就不发信，验证码/重置链接只打日志 |
 
 > `deploy/env.production` 是线上实际用的 env（含真实密钥），已在 `.gitignore` 里，**不会进仓库**；
 > 克隆下来只有 `.env.example`，照着填即可。

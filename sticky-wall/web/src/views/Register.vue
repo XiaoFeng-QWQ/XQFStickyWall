@@ -20,11 +20,28 @@ async function submit() {
   if (busy.value) return
   busy.value = true
   err.value = ''
+  const mail = email.value.trim()
+  const redirect = (route.query.redirect as string) || '/'
   try {
-    await auth.register(email.value, password.value, name.value)
-    router.replace('/')
+    await auth.startRegistration(mail, password.value, name.value)
+    // 服务端已发验证码；账号还没建，去验证页填码后才建号
+    router.replace({ path: '/verify', query: { redirect } })
   } catch (e: any) {
-    err.value = e.body?.code === 'EMAIL_TAKEN' ? '邮箱已被占用' : '注册失败'
+    const code = e.body?.code
+    if (code === 'EMAIL_TAKEN') {
+      err.value = '邮箱已被占用'
+    } else if (code === 'CODE_SENT_RECENTLY') {
+      // 本浏览器里已经有这个邮箱的待验证注册，直接去填码
+      if (auth.pendingRegistration?.email === mail.toLowerCase()) {
+        router.replace({ path: '/verify', query: { redirect } })
+        return
+      }
+      err.value = `验证码刚发过，请 ${e.body?.retryAfter ?? 60} 秒后再试`
+    } else if (code === 'VALIDATION') {
+      err.value = '邮箱格式不对，或密码少于 8 位'
+    } else {
+      err.value = '注册失败，稍后再试'
+    }
   } finally {
     busy.value = false
   }
@@ -41,7 +58,7 @@ function oauthLogin(id: string) {
   <main class="auth">
     <form class="card auth__card" @submit.prevent="submit">
       <h1 class="auth__title">新便签</h1>
-      <p class="muted">起个名字，就能贴墙了。</p>
+      <p class="muted">起个名字，验证邮箱后就能贴墙了。</p>
       <input v-model="name" class="field" type="text" placeholder="昵称" required maxlength="64" :disabled="busy" />
       <input v-model="email" class="field" type="email" placeholder="邮箱" required autocomplete="email" :disabled="busy" />
       <input v-model="password" class="field" type="password" placeholder="密码（至少 8 位）" required minlength="8" autocomplete="new-password" :disabled="busy" />

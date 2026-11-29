@@ -92,14 +92,15 @@ sudo chmod 600 /opt/xqf-sticky-wall/sticky-wall/server/.env
 | `DATABASE_URL` | `mysql://xqf:密码@127.0.0.1:3306/xqf_sticky_wall?charset=utf8mb4` | 密码里有 `@ : / #` 要 URL 编码 |
 | `REDIS_URL` | `redis://127.0.0.1:6379`（有密码 `redis://:密码@127.0.0.1:6379`） | |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | `openssl rand -hex 32` 各生成一个 | 至少 16 字符，**换了这个所有人要重新登录** |
-| `APP_URL` | `https://wall.example.com` | 邮件里的验证/重置链接、OAuth 回调、邀请链接都拼它 |
+| `APP_URL` | `https://wall.example.com` | 邮件里的验证码页面 / 重置链接、OAuth 回调都拼它 |
 | `ADMIN_URL` | `https://wall.example.com/admin` | 目前代码没实际用到，但 env 校验要求存在 |
 | `CORS_ORIGINS` | `https://wall.example.com` | 同域反代其实用不上，但默认值是 localhost，不设会挡掉自己的请求 |
 | `HOST` | `127.0.0.1` | **裸机建议设这个**，3000 端口只让本机 nginx 访问（默认 `0.0.0.0` 是给容器用的） |
 | `PORT` | `3000` | 和 nginx 的 `proxy_pass` 对上 |
 | `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | 你的管理员账号 | 只有 seed 第一次创建时生效，之后改密码不会被覆盖 |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` | resend 等 SMTP | 不配就不发信，只把 token 打进日志（本地联调用） |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` | resend 等 SMTP | 不配就不发信，只把验证码 / 重置链接打进日志（本地联调用） |
 | `MAIL_FROM` / `MAIL_FROM_NAME` | 已验证的发信域名 / `XQFStickyWall` | 发件人显示名 |
+| `EMAIL_CODE_TTL_MINUTES` / `EMAIL_CODE_RESEND_SECONDS` / `EMAIL_CODE_MAX_ATTEMPTS` | 默认 `10` / `60` / `5` | 注册验证码有效期（分钟）、同邮箱重发间隔（秒）、最多输错次数 |
 
 ## 4. 建表 + 管理员
 

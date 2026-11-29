@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { api } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
@@ -23,10 +23,6 @@ const newPw2 = ref('')
 const pwBusy = ref(false)
 const pwMsg = ref('')
 const pwErr = ref('')
-
-const verifyBusy = ref(false)
-const verifyMsg = ref('')
-const verified = computed(() => !!auth.user?.emailVerifiedAt)
 
 const bindings = ref<Record<string, { provider: string; createdAt: string }>>({})
 const hasPassword = ref(true)
@@ -130,20 +126,6 @@ async function changePassword() {
   }
 }
 
-async function resendVerify() {
-  if (verifyBusy.value) return
-  verifyBusy.value = true
-  verifyMsg.value = ''
-  try {
-    await api('/auth/verification/resend', { method: 'POST' })
-    verifyMsg.value = '验证邮件已发出，去邮箱点一下就行'
-  } catch {
-    verifyMsg.value = '没发出去，稍后再试'
-  } finally {
-    verifyBusy.value = false
-  }
-}
-
 async function logout() {
   await auth.logout()
   router.push('/login')
@@ -198,11 +180,8 @@ async function logout() {
       <p class="row row--plain">
         <span class="row__label">账号邮箱</span>
         <span>{{ auth.user?.email }}</span>
-        <span class="chip" :class="verified ? 'chip--ok' : ''">{{ verified ? '已验证' : '未验证' }}</span>
+        <span class="chip chip--ok">已验证</span>
       </p>
-      <p v-if="!verified" class="hint">没验证也能用，验证后才能收找回密码的邮件。</p>
-      <p v-if="verifyMsg" class="ok anim-pop">{{ verifyMsg }}</p>
-      <AsyncButton v-if="!verified" :busy="verifyBusy" loading-text="发送中…" @click="resendVerify">重发验证邮件</AsyncButton>
     </section>
 
     <section class="card block">

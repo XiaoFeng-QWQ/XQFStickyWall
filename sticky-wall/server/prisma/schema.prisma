@@ -61,7 +61,8 @@ model User {
   bio                String?    @db.VarChar(512)
   role               UserRole   @default(USER)
   status             UserStatus @default(ACTIVE)
-  emailVerifiedAt    DateTime?
+  /** 注册流程先验邮箱再建号，所以账号一诞生就是已验证 */
+  emailVerifiedAt    DateTime   @default(now())
   lastActiveAt       DateTime?
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
@@ -268,6 +269,28 @@ model VerificationToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/**
+ * 待验证的注册：先发验证码，验证通过才建 User。
+ * 浏览器拿到的原始 ticket 只保存在 sessionStorage，库里只存它的 sha256。
+ */
+model PendingRegistration {
+  id           String   @id @default(cuid())
+  ticketHash   String   @unique @db.VarChar(128)
+  email        String   @db.VarChar(255)
+  name         String   @db.VarChar(64)
+  passwordHash String   @db.VarChar(255)
+  codeHash     String   @db.VarChar(128)
+  attempts     Int      @default(0)
+  expiresAt    DateTime
+  /** 最近一次发码时间：60 秒冷却依据，也是验证码 HMAC 的时间盐 */
+  lastSentAt   DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([email, lastSentAt])
+  @@index([expiresAt])
 }
 
 model SystemSetting {

@@ -56,17 +56,44 @@ authRoutes.get('/providers', (_req, res) => {
 
 authRoutes.use(authLimiter)
 
-const registerSchema = z.object({ email: z.string().email(), password: z.string().min(8), name: z.string().min(1).max(64) })
+const registerSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8).max(128),
+  name: z.string().trim().min(1).max(64),
+})
+const registerVerifySchema = z.object({
+  ticket: z.string().regex(/^[a-f0-9]{64}$/),
+  code: z.string().regex(/^\d{6}$/, 'code must be 6 digits'),
+})
+const registerResendSchema = z.object({ ticket: z.string().regex(/^[a-f0-9]{64}$/) })
 const loginSchema = z.object({
   identifier: z.string().min(1).optional(),
   email: z.string().optional(),
   password: z.string().min(1),
 }).refine((d) => !!(d.identifier || d.email), { message: 'identifier required' })
 
+/** 注册第一步：只发验证码，不建账号 */
 authRoutes.post('/register', validate(registerSchema), async (req, res, next) => {
   try {
-    const out = await authService.register(req.body, { ip: req.ip, userAgent: req.headers['user-agent'] })
-    res.status(201).json(out)
+    res.status(201).json(await authService.startRegistration(req.body))
+  } catch (e) { next(e) }
+})
+
+/** 注册第二步：验证码通过才建号，并直接登录 */
+authRoutes.post('/register/verify', validate(registerVerifySchema), async (req, res, next) => {
+  try {
+    const out = await authService.verifyRegistration(req.body.ticket, req.body.code, {
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+    })
+    await audit(out.user.id, 'auth.register', 'user', out.user.id, req)
+    res.json(out)
+  } catch (e) { next(e) }
+})
+
+authRoutes.post('/register/resend', validate(registerResendSchema), async (req, res, next) => {
+  try {
+    res.json(await authService.resendRegistrationCode(req.body.ticket))
   } catch (e) { next(e) }
 })
 
@@ -89,19 +116,6 @@ authRoutes.post('/refresh', async (req, res, next) => {
 authRoutes.post('/logout', async (req, res, next) => {
   try { await authService.logout(String(req.body.refreshToken ?? '')); res.status(204).end() }
   catch (e) { next(e) }
-})
-
-authRoutes.post('/verify-email', async (req, res, next) => {
-  try {
-    res.json(await authService.verifyEmail(String(req.body.token ?? ''), { ip: req.ip, userAgent: req.headers['user-agent'] }))
-  } catch (e) { next(e) }
-})
-
-authRoutes.post('/verification/resend', requireAuth, async (req, res, next) => {
-  try {
-    const me = (req as unknown as AuthedRequest).user
-    res.json(await authService.sendVerification(me.id))
-  } catch (e) { next(e) }
 })
 
 authRoutes.post('/forgot-password', async (req, res, next) => {

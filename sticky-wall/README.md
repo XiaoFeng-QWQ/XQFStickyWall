@@ -209,13 +209,16 @@ docker compose up -d --build
 8. 两个人开着同一面墙、都不动 1 分钟，「在线人数」仍然是 2（心跳续期）。
 9. 登录 / 注册 / 邀请 / 保存配置这类按钮点下去立刻禁用并转圈，连点不会发两次请求。
 10. 两个端同开一面墙：A 贴一张、删一张，B 看到的是同一套入场/退场（180ms / 140ms）；点「贴一张」新便签一帧内就出现（不再等镜头动画）；画布缩到 45% 以下再反复平移，不会满屏便签在弹；进墙先看到「正在把这面墙摊开…」，快照到了才淡出。
+11. 注册先发 6 位验证码、验证通过才建号：验证前 `User` 表里没有记录，`PendingRegistration` 里只有 ticket 的 sha256；填对码后建号并直接登录，账号创建即已验证（`npm test -w server` 覆盖）。
 
 ## 设置页与邮件
 
-- `/settings`（大厅右上「设置」进）：改昵称/简介（`PATCH /users/me`）、改密码（`POST /users/me/password`，校验旧密码，改完吊销其它设备的 refresh token、保留当前这台）、看邮箱验证状态并可重发验证邮件（`POST /auth/verification/resend`）、退出登录
+- `/settings`（大厅右上「设置」进）：改昵称/简介（`PATCH /users/me`）、改密码（`POST /users/me/password`，校验旧密码，改完吊销其它设备的 refresh token、保留当前这台）、第三方账号绑定、退出登录；邮箱显示为已验证（注册完成时就已经验过）
 - 昵称改了只影响之后贴的便签，历史便签上的署名是快照，不会跟着变
-- **SMTP（resend）**：`server/src/lib/mail.ts` 用 nodemailer 连 `smtp.resend.com:465`（SSL），发件人 `XQFStickyWall <no-reply@example.com>`（换成你在 resend 里验证过的域名）。没配 `SMTP_HOST/USER/PASS` 时不会发信，只在日志里打 token（本地联调就是这么用的）
-- 用到邮件的三处：注册后的**邮箱验证**（`/verify?token=`）、**找回密码**（`/reset?token=`，链接 24 小时有效、一次性）、**收到邀请**（有人填你邮箱发邀请时）
+- **注册流程先验邮箱、后建号**：`POST /auth/register`（`{ email, password, name }`）只写一条 `PendingRegistration` 并发送 6 位验证码，返回一次性 `ticket`（浏览器存 sessionStorage，库里只存 sha256）；`POST /auth/register/verify`（`{ ticket, code }`）验证码通过后才创建 `User`（`emailVerifiedAt` 直接有值）并返回登录凭证；`POST /auth/register/resend`（`{ ticket }`）重发。验证码 10 分钟有效、一次性、同邮箱 60 秒冷却、输错 5 次作废（重发可恢复）；pending 里密码只存 bcrypt 哈希
+- 账号一创建就是已验证状态，所以建墙 / 贴便签 / 邀请这些写接口不再需要「未验证邮箱」的拦截，代码里也没有这个分支
+- **SMTP（resend）**：`server/src/lib/mail.ts` 用 nodemailer 连 `smtp.resend.com:465`（SSL），发件人 `XQFStickyWall <no-reply@example.com>`（换成你在 resend 里验证过的域名）。没配 `SMTP_HOST/USER/PASS` 时不会发信，只在日志里打验证码 / 重置链接（本地联调就是这么用的）
+- 用到邮件的三处：注册时的**邮箱验证码**（`/verify`）、**找回密码**（`/reset?token=`，链接 24 小时有效、一次性）、**收到邀请**（有人填你邮箱发邀请时）
 - 忘记密码在登录页「忘记密码？」：填邮箱点一下，无论账号存不存在都回同样的提示（不泄露账号是否存在）
 - 环境变量见 `.env.example` 的 `SMTP_*` / `MAIL_FROM*`；`MAIL_FROM` 必须是 resend 里验证过的发信域名
 

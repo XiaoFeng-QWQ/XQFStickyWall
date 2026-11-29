@@ -19,7 +19,11 @@ const schema = z.object({
   /** Entra ID 租户：common（个人 + 多租户）/ organizations / consumers / 租户 ID / 域名 */
   MICROSOFT_TENANT: z.string().regex(/^[A-Za-z0-9.-]+$/).default('common'),
   APP_URL: z.string().default('http://localhost:5173'),
-  // —— 邮件（SMTP），留空则不发送，只在日志里打 token ——
+  /** 注册邮箱验证码：有效期 / 同邮箱重发间隔 / 最多输错次数 */
+  EMAIL_CODE_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
+  EMAIL_CODE_RESEND_SECONDS: z.coerce.number().int().min(10).max(600).default(60),
+  EMAIL_CODE_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(20).default(5),
+  // —— 邮件（SMTP），留空则不发送，只在日志里打验证码 / 重置链接 ——
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().default(465),
   SMTP_SECURE: z.string().default('true'),

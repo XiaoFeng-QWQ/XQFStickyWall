@@ -349,12 +349,7 @@ function cleanEmail(value: string | null): string | null {
 async function findOrCreateUser(profile: OAuthProfile, email: string): Promise<User> {
   // 调用方已确认 provider 证明过这个邮箱，这里可以放心按邮箱合并
   const found = await prisma.user.findUnique({ where: { email } })
-  if (found) {
-    if (!found.emailVerifiedAt) {
-      return prisma.user.update({ where: { id: found.id }, data: { emailVerifiedAt: new Date() } })
-    }
-    return found
-  }
+  if (found) return found
 
   const name = (profile.name?.trim() || email.split('@')[0] || 'Wall User').slice(0, 64)
   try {
@@ -433,15 +428,6 @@ async function bindProfile(
   } else {
     await prisma.oAuthAccount.create({
       data: { provider, providerAccountId: profile.id, userId, ...tokenRecord(token) },
-    })
-  }
-
-  // provider 证明过邮箱 → 顺手把「邮箱已验证」补上（不改账号本身的邮箱，避免唯一约束打架）
-  const email = cleanEmail(profile.email)
-  if (email && profile.emailVerified) {
-    await prisma.user.updateMany({
-      where: { id: userId, emailVerifiedAt: null },
-      data: { emailVerifiedAt: new Date() },
     })
   }
 
